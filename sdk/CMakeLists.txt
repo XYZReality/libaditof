@@ -332,3 +332,10 @@ install(FILES
     ${CMAKE_CURRENT_BINARY_DIR}/aditof-config-version.cmake
     DESTINATION ${INSTALL_CONFIG_DIR}
 )
+
+if(WITH_TESTS AND ON_TARGET)
+    find_package(GTest REQUIRED)
+    add_executable(buffer_processor_test tests/buffer_processor_test.cpp)
+    target_include_directories(buffer_processor_test PRIVATE src/${OS_SPECIFIC_DIR} ${COMMON_DIR})
+    target_link_libraries(buffer_processor_test PRIVATE aditof GTest::gtest_main)
+endif()

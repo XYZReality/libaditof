@@ -222,7 +222,5 @@ class BufferProcessor : public aditof::V4lBufferAccessInterface {
     static constexpr size_t MAX_QUEUE_SIZE = 3;
     static constexpr int TIME_OUT_DELAY = 5;
 
-    int m_maxTries = 3;
-
     uint8_t m_currentModeNumber;
 };

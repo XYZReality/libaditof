@@ -25,6 +25,7 @@ option(CI_BUILD "Build for CI" OFF)
 option(WITH_SUBMODULES "Use submodules to build the library" ON)
 option(ENABLE_PCM "Enable the streaming of PCM frames" OFF)
 option(RECV_ASYNC "Receive the frames Asynchronously" ON)
+option(WITH_TESTS "Build unit tests?" OFF)
 
 ######################### Target based Options ################################
 option(NXP "Set to ON when building on NXP" OFF)

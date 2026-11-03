@@ -586,53 +586,35 @@ void BufferProcessor::processThread() {
  */
 aditof::Status BufferProcessor::processBuffer(uint16_t *buffer) {
     Tofi_v4l2_buffer tof_processed_frame;
-    const std::chrono::milliseconds m_retryDelay(10);
+    // One wait over the old 3 x (200 ms pop + 10 ms sleep) budget. The default
+    // 200 ms pop equals the 5 fps frame period, so a frame landing in the sleep
+    // was held up to 10 ms.
+    const std::chrono::milliseconds timeout(620);
 
-    // Loop for maxTries attempts. 'attempt' counts from 0 to m_maxTries - 1.
-    for (int attempt = 0; attempt < m_maxTries; ++attempt) {
-        if (m_process_done_Q.pop(tof_processed_frame)) {
-            if (buffer && tof_processed_frame.tofiBuffer &&
-                tof_processed_frame.size > 0) {
-                // Ensure 'buffer' has enough allocated memory for 'tof_processed_frame.size'
-                // For this example, we assume `buffer` is large enough.
-                memcpy(buffer, tof_processed_frame.tofiBuffer.get(),
-                       tof_processed_frame.size);
-
-                // Return buffers to their respective pools
-                m_tofi_io_Buffer_Q.push(tof_processed_frame.tofiBuffer);
-                m_v4l2_input_buffer_Q.push(tof_processed_frame.data);
-
-                return aditof::Status::OK; // Success, exit function
-            } else {
-                // Pop succeeded, but the frame data itself was invalid.
-                LOG(ERROR) << "processBuffer: Pop succeeded but frame data is "
-                              "invalid (buffer/tofiBuffer/size). "
-                           << "Returning error immediately.\n";
-                return aditof::Status::GENERIC_ERROR;
-            }
-        } else {
-            if (attempt < m_maxTries - 1) {
-                // If it's not the last attempt, wait and then the loop will try again.
-                LOG(INFO) << "processBuffer: Pop failed on attempt #"
-                          << (attempt + 1) << ". Retrying in "
-                          << m_retryDelay.count() << "ms...\n";
-                std::this_thread::sleep_for(m_retryDelay);
-            } else {
-                // This was the last attempt (m_maxTries - 1 index) and it failed.
-                LOG(WARNING)
-                    << "processBuffer: Failed to pop frame after " << m_maxTries
-                    << " attempts. "
-                    << "m_process_done_Q size: " << m_process_done_Q.size()
-                    << "\n";
-                return aditof::Status::
-                    GENERIC_ERROR; // Indicate final failure to the caller
-            }
-        }
+    if (!m_process_done_Q.pop(tof_processed_frame, timeout)) {
+        LOG(WARNING) << "processBuffer: No frame within " << timeout.count()
+                     << " ms. m_process_done_Q size: "
+                     << m_process_done_Q.size() << "\n";
+        return aditof::Status::GENERIC_ERROR;
     }
 
-    // This line should technically not be reached if m_maxTries > 0,
-    // as the loop will either return OK or GENERIC_ERROR.
-    // Included as a safeguard.
+    if (buffer && tof_processed_frame.tofiBuffer &&
+        tof_processed_frame.size > 0) {
+        // Ensure 'buffer' has enough allocated memory for 'tof_processed_frame.size'
+        // For this example, we assume `buffer` is large enough.
+        memcpy(buffer, tof_processed_frame.tofiBuffer.get(),
+               tof_processed_frame.size);
+
+        // Return buffers to their respective pools
+        m_tofi_io_Buffer_Q.push(tof_processed_frame.tofiBuffer);
+        m_v4l2_input_buffer_Q.push(tof_processed_frame.data);
+
+        return aditof::Status::OK;
+    }
+
+    LOG(ERROR) << "processBuffer: Pop succeeded but frame data is "
+                  "invalid (buffer/tofiBuffer/size). "
+               << "Returning error immediately.\n";
     return aditof::Status::GENERIC_ERROR;
 }
 
