@@ -83,7 +83,15 @@ aditof::Status findDevicePathsAtMedia(const std::string &media,
     string str(buf);
     free(buf);
 
-    for (const auto &node : adsd3500MediaNodes(str)) {
+    const auto nodes = adsd3500MediaNodes(str);
+    size_t videos = 0;
+    for (size_t at = str.find("vi-output, adsd3500"); at != string::npos;
+         at = str.find("vi-output, adsd3500", at + 1))
+        ++videos;
+    if (videos != nodes.size())
+        LOG(WARNING) << videos << " adsd3500 video node(s) but " << nodes.size()
+                     << " with a matching subdev";
+    for (const auto &node : nodes) {
         LOG(INFO) << "adsd3500 " << node.first << " subdev " << node.second;
         dev_paths.push_back(node.first);
         subdev_paths.push_back(node.second);
