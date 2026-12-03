@@ -39,6 +39,7 @@
 #else
 #include <aditof/log.h>
 #endif
+#include "adsd3500_media_nodes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -82,40 +83,19 @@ aditof::Status findDevicePathsAtMedia(const std::string &media,
     string str(buf);
     free(buf);
 
-    size_t pos = 0;
-    while ((pos = str.find("vi-output, adsd3500", pos)) != string::npos) {
-        size_t start = str.find("/dev/video", pos);
-        if (start != string::npos) {
-            string dev_path = str.substr(start, strlen("/dev/videoX"));
-            dev_paths.push_back(dev_path);
-        }
-        pos += strlen("vi-output, adsd3500");
-    }
-
-    // pos = 0;
-    // while ((pos = str.find("adsd3500", pos)) != string::npos) {
-    //     size_t start = str.find("/dev/v4l-subdev", pos);
-    //     if (start != string::npos) {
-    //         string subdev_path = str.substr(start, strlen("/dev/v4l-subdevX"));
-    //         subdev_paths.push_back(subdev_path);
-    //         device_names.push_back("adsd3500");
-    //         LOG(INFO) << "subdev " << subdev_path << "part of adsd3500 test";
-    //     }
-    //     pos += strlen("adsd3500");
-    // }
-
-    pos = 0;
-    while ((pos = str.find("/dev/v4l-subdev", pos)) != std::string::npos) {
-        // Look 60 characters before the found position for "adsd3500"
-        size_t contextStart = (pos >= 60 ? pos - 60 : 0);
-        std::string context = str.substr(contextStart, pos - contextStart);
-        if (context.find("adsd3500") != std::string::npos) {
-            std::string subdev_path = str.substr(pos, strlen("/dev/v4l-subdevX"));
-            LOG(INFO) << "subdev " << subdev_path << "part of adsd3500 test";
-            subdev_paths.push_back(subdev_path);
-            device_names.push_back("adsd3500");
-        }
-    pos += strlen("/dev/v4l-subdevX");
+    const auto nodes = adsd3500MediaNodes(str);
+    size_t videos = 0;
+    for (size_t at = str.find("vi-output, adsd3500"); at != string::npos;
+         at = str.find("vi-output, adsd3500", at + 1))
+        ++videos;
+    if (videos != nodes.size())
+        LOG(WARNING) << videos << " adsd3500 video node(s) but " << nodes.size()
+                     << " with a matching subdev";
+    for (const auto &node : nodes) {
+        LOG(INFO) << "adsd3500 " << node.first << " subdev " << node.second;
+        dev_paths.push_back(node.first);
+        subdev_paths.push_back(node.second);
+        device_names.push_back("adsd3500");
     }
 
     return Status::OK;
